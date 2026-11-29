@@ -2,7 +2,9 @@
 
 A context-aware assistant that turns **live urban air-quality data** into **personal, actionable advice**: *should I go out, when, and how?*
 
-**Live demo:** https://aniket123445.github.io/urban-air-quality-assistant/
+**Live demo (Vercel):** https://urban-air-quality-assistant-azure.vercel.app
+
+Mirror on GitHub Pages: https://aniket123445.github.io/urban-air-quality-assistant/
 
 Ask it something like *"Can I go for a 45 minute run at 6pm? I have asthma."* It reads the forecast for your city, weighs who you are and what you plan to do, and answers with a clear verdict, the cleanest time window today, and prioritised precautions.
 
@@ -105,6 +107,7 @@ npm run test:coverage
   - User input is sanitised, length-capped and URL-encoded with `URLSearchParams`, and coordinates are range-checked.
   - Requests use `credentials: 'omit'`, `no-referrer` and a 10 s timeout.
   - Health data stays in the browser, in `localStorage` only.
+  - On Vercel, `vercel.json` also sends HTTP security headers: CSP with `frame-ancestors 'none'`, HSTS, `X-Frame-Options: DENY`, `nosniff`, `no-referrer` and a restrictive `Permissions-Policy`. `.vercelignore` keeps tests and scripts out of the deployment.
   - The dev server binds to localhost and blocks path traversal.
 - **Efficiency**:
   - One request fetches current values plus the forecast, asking only for the fields that are used.
