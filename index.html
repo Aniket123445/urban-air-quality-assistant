@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://air-quality-api.open-meteo.com https://geocoding-api.open-meteo.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Urban Air Quality Assistant: personal, context-aware advice on when and how to go outside, based on live air-quality data.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#060a13">
+  <title>Urban Air Quality Assistant</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%2334d399'/%3E%3Cpath d='M8 17c3-4 6 4 9 0s5-3 7-1' stroke='%23060a13' stroke-width='2.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="css/styles.css">
+  <script type="module" src="src/main.js"></script>
+</head>
+<body data-aqi="none">
+  <div class="backdrop" aria-hidden="true">
+    <div class="orb orb-a"></div>
+    <div class="orb orb-b"></div>
+    <div class="orb orb-c"></div>
+    <canvas id="haze"></canvas>
+    <div class="grain"></div>
+  </div>
+
+  <a class="skip-link" href="#results">Skip to advice</a>
+
+  <nav class="topbar wrap" aria-label="Site">
+    <span class="brand">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="30" height="30"><path d="M5 12c4-5 8 5 12 0s6-3 9-1M5 20c4-5 8 5 12 0s6-3 9-1" stroke="currentColor" stroke-width="2.8" fill="none" stroke-linecap="round"/></svg>
+      </span>
+      Urban Air <span class="brand-dim">Assistant</span>
+    </span>
+    <span class="live-pill"><span class="live-dot" aria-hidden="true"></span> Live CAMS data</span>
+  </nav>
+
+  <header class="hero wrap">
+    <div class="hero-copy">
+      <p class="kicker">Personal air-quality co-pilot</p>
+      <h1>Breathe <span class="grad">smarter</span> in your city.</h1>
+      <p class="tagline">Ask a question in plain words. Get a clear go / wait / avoid answer, the cleanest hour of the day, and precautions tuned to your health.</p>
+
+      <form id="ask-form" class="ask" novalidate role="search" aria-label="Ask the assistant">
+        <span class="ask-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" fill="currentColor"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z" fill="currentColor" opacity=".7"/></svg>
+        </span>
+        <label for="question" class="visually-hidden">Ask the assistant a question</label>
+        <input id="question" name="question" type="text" maxlength="300" autocomplete="off"
+               placeholder="Can I run for 45 min at 6pm? I have asthma."
+               aria-describedby="question-status">
+        <button type="submit" class="ask-btn">
+          Ask
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </form>
+      <div class="chips-row" role="group" aria-label="Example questions">
+        <button type="button" class="prompt-chip" data-q="Can I go for a 45 minute run at 6pm? I have asthma."><span aria-hidden="true">🏃</span> Evening run, asthma</button>
+        <button type="button" class="prompt-chip" data-q="Can my kids play outside this afternoon for an hour?"><span aria-hidden="true">🧒</span> Kids outdoor play</button>
+        <button type="button" class="prompt-chip" data-q="Cycling to the office at 9am for 30 minutes"><span aria-hidden="true">🚲</span> Cycle to work</button>
+        <button type="button" class="prompt-chip" data-q="Should I open the windows at home right now?"><span aria-hidden="true">🪟</span> Open windows?</button>
+      </div>
+      <p id="question-status" class="status status-hero" role="status" aria-live="polite"></p>
+    </div>
+
+    <aside class="hero-stat" id="hero-stat" aria-label="Current air quality summary">
+      <div class="orb-stat">
+        <div class="ring" aria-hidden="true"></div>
+        <div class="orb-inner">
+          <span class="orb-label">US AQI</span>
+          <span class="orb-value" id="hero-aqi">--</span>
+          <span class="orb-cat" id="hero-cat">Pick a city</span>
+        </div>
+      </div>
+      <p class="hero-place" id="hero-place">Search a city or use your location</p>
+      <p class="hero-verdict" id="hero-verdict" hidden></p>
+    </aside>
+  </header>
+
+  <main class="wrap layout">
+    <form id="assistant-form" class="panel glass" novalidate aria-labelledby="panel-title">
+      <h2 id="panel-title" class="panel-title">Your context</h2>
+
+      <fieldset>
+        <legend><span class="step" aria-hidden="true">1</span> Location</legend>
+        <label for="city">City</label>
+        <div class="input-group">
+          <input id="city" name="city" type="search" autocomplete="address-level2" maxlength="100"
+                 placeholder="Delhi, London, Los Angeles…" aria-describedby="location-status">
+          <button type="button" id="search-btn" class="btn-secondary">Search</button>
+        </div>
+        <div id="place-results" class="place-results" hidden>
+          <label for="place-select">Choose a match</label>
+          <select id="place-select" name="place"></select>
+        </div>
+        <button type="button" id="geo-btn" class="link-button">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="3.5" fill="currentColor"/><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3" stroke="currentColor" stroke-width="2"/></svg>
+          Use my current location
+        </button>
+        <p id="location-status" class="status" role="status" aria-live="polite"></p>
+      </fieldset>
+
+      <fieldset>
+        <legend><span class="step" aria-hidden="true">2</span> About you</legend>
+        <label for="age-group">Age group</label>
+        <select id="age-group" name="ageGroup"></select>
+        <fieldset class="nested">
+          <legend>Health conditions <span class="hint">(optional, stays on this device)</span></legend>
+          <div id="conditions" class="checks"></div>
+        </fieldset>
+      </fieldset>
+
+      <fieldset>
+        <legend><span class="step" aria-hidden="true">3</span> Your plan</legend>
+        <label for="activity">Activity</label>
+        <select id="activity" name="activity"></select>
+        <div class="row two">
+          <div>
+            <label for="duration">Minutes</label>
+            <input id="duration" name="duration" type="number" inputmode="numeric" min="5" max="480" step="5" value="30">
+          </div>
+          <div>
+            <label for="when">When</label>
+            <select id="when" name="when"></select>
+          </div>
+        </div>
+      </fieldset>
+
+      <button type="submit" class="btn-primary" id="submit-btn">Get my advice</button>
+    </form>
+
+    <section id="results" class="results" tabindex="-1" aria-labelledby="results-title" aria-live="polite" aria-busy="false">
+      <h2 id="results-title" class="visually-hidden">Your advice</h2>
+      <div id="results-body" class="empty-state">
+        <div class="features">
+          <div class="feature glass"><span class="f-icon" aria-hidden="true">🎯</span><h3>Personal verdict</h3><p>Go, adjust, reschedule or avoid, based on your health and how hard you'll breathe.</p></div>
+          <div class="feature glass"><span class="f-icon" aria-hidden="true">🕒</span><h3>Cleanest hour</h3><p>Scans the next 24 hours of forecast to find the safest window for your plan.</p></div>
+          <div class="feature glass"><span class="f-icon" aria-hidden="true">🛡️</span><h3>Smart precautions</h3><p>Advice that changes with the pollutant: masks for particles, timing for ozone, routes for NO₂.</p></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer wrap">
+    <p>Air-quality data: <a href="https://open-meteo.com/en/docs/air-quality-api" rel="noopener noreferrer">Open-Meteo</a> (CAMS models, US EPA AQI scale).
+      Guidance, not medical advice. Follow your doctor's plan if you have a health condition.</p>
+  </footer>
+</body>
+</html>
